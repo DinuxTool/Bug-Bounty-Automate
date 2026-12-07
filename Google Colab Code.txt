@@ -1,0 +1,42 @@
+# 1. Install zstd (required by Ollama installer) + Ollama + Cloudflare Tunnel
+!apt-get update -qq && apt-get install -y -qq zstd
+!curl -fsSL https://ollama.com/install.sh | sh
+!wget -q https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb
+!dpkg -i cloudflared-linux-amd64.deb
+
+import subprocess
+import time
+import re
+import os
+
+# 2. Start Ollama Server in Background (Allow external connections)
+env = os.environ.copy()
+env["OLLAMA_HOST"] = "0.0.0.0:11434"
+subprocess.Popen(["ollama", "serve"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+time.sleep(5)
+
+# 3. Download 14B Uncensored Model
+print("⏳ Downloading 14B Uncensored Model (Winadi 2-3k yai)...")
+!ollama pull huihui_ai/qwen2.5-coder-abliterate:14b
+
+# 4. Create Public URL using Cloudflare Tunnel
+print("\n🚀 Starting Cloud Tunnel...")
+tunnel = subprocess.Popen(
+    ["cloudflared", "tunnel", "--url", "http://localhost:11434"],
+    stdout=subprocess.PIPE,
+    stderr=subprocess.STDOUT,
+    text=True
+)
+
+for line in tunnel.stdout:
+    match = re.search(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com", line)
+    if match:
+        print("\n" + "=" * 60)
+        print("✅ CLOUD AI SERVER READY!")
+        print("👉 Oyaage Public URL eka:", match.group(0))
+        print("=" * 60)
+        print("\n⚠️ Me tab eka close karanna epa!")
+        break
+
+while True:
+    time.sleep(60)
