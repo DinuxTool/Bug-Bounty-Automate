@@ -1,42 +1,94 @@
-# 1. Install zstd (required by Ollama installer) + Ollama + Cloudflare Tunnel
-!apt-get update -qq && apt-get install -y -qq zstd
-!curl -fsSL https://ollama.com/install.sh | sh
-!wget -q https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64.deb
-!dpkg -i cloudflared-linux-amd64.deb
-
+import os
+import re
 import subprocess
 import time
-import re
-import os
+import requests
 
-# 2. Start Ollama Server in Background (Allow external connections)
-env = os.environ.copy()
-env["OLLAMA_HOST"] = "0.0.0.0:11434"
-subprocess.Popen(["ollama", "serve"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-time.sleep(5)
+MODEL_NAME = "qwen2.5-coder:7b"
 
-# 3. Download 14B Uncensored Model
-print("⏳ Downloading 14B Uncensored Model (Winadi 2-3k yai)...")
-!ollama pull huihui_ai/qwen2.5-coder-abliterate:14b
+print("[1/4] Installing zstd & Ollama...")
+!apt-get update -qq && apt-get install -y -qq zstd > /dev/null
+!curl -fsSL https://ollama.com/install.sh | sh > /dev/null
 
-# 4. Create Public URL using Cloudflare Tunnel
-print("\n🚀 Starting Cloud Tunnel...")
-tunnel = subprocess.Popen(
-    ["cloudflared", "tunnel", "--url", "http://localhost:11434"],
-    stdout=subprocess.PIPE,
-    stderr=subprocess.STDOUT,
-    text=True
+print("[2/4] Starting Ollama server...")
+ollama_proc = subprocess.Popen(
+    ["ollama", "serve"],
+    stdout=subprocess.DEVNULL,
+    stderr=subprocess.DEVNULL,
 )
 
-for line in tunnel.stdout:
-    match = re.search(r"https://[a-zA-Z0-9-]+\.trycloudflare\.com", line)
+for _ in range(25):
+    try:
+        r = requests.get("http://127.0.0.1:11434/api/tags", timeout=2)
+        if r.status_code == 200:
+            print("Ollama server is ready!")
+            break
+    except Exception:
+        time.sleep(1)
+
+print(f"[3/4] Pulling & warming up model: {MODEL_NAME} ...")
+!ollama pull {MODEL_NAME}
+try:
+    warm = requests.post(
+        "http://127.0.0.1:11434/api/chat",
+        json={
+            "model": MODEL_NAME,
+            "messages": [{"role": "user", "content": "Reply with OK"}],
+            "stream": False,
+            "options": {"num_ctx": 4096},
+        },
+        timeout=180,
+    )
+    print("Warm-up status:", warm.status_code)
+except Exception as e:
+    print("Warm-up note:", e)
+
+print("[4/4] Starting Cloudflare Tunnel (cloudflared)...")
+if not os.path.exists("/usr/local/bin/cloudflared"):
+    !wget -q https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64 -O /usr/local/bin/cloudflared
+    !chmod +x /usr/local/bin/cloudflared
+
+cf_proc = subprocess.Popen(
+    ["cloudflared", "tunnel", "--url", "http://127.0.0.1:11434", "--no-autoupdate"],
+    stdout=subprocess.PIPE,
+    stderr=subprocess.STDOUT,
+    text=True,
+    bufsize=1,
+)
+
+public_url = None
+start_t = time.time()
+
+while time.time() - start_t < 75:
+    line = cf_proc.stdout.readline()
+    if not line:
+        if cf_proc.poll() is not None:
+            print("[!] cloudflared exited early.")
+            break
+        time.sleep(0.2)
+        continue
+
+    clean_line = line.strip()
+    if "trycloudflare.com" in clean_line or "ERR" in clean_line or "INF" in clean_line:
+        print("   [cf]", clean_line)
+
+    match = re.search(r"(https://[a-zA-Z0-9.-]+\.trycloudflare\.com)", clean_line)
     if match:
-        print("\n" + "=" * 60)
-        print("✅ CLOUD AI SERVER READY!")
-        print("👉 Oyaage Public URL eka:", match.group(0))
-        print("=" * 60)
-        print("\n⚠️ Me tab eka close karanna epa!")
+        public_url = match.group(1)
         break
 
-while True:
-    time.sleep(60)
+print("=" * 70)
+if public_url:
+    print(f'COLAB_URL = "{public_url}"')
+    print(f'MODEL_NAME = "{MODEL_NAME}"')
+else:
+    print("[!] URL still not found. Check [cf] lines above.")
+print("=" * 70)
+print("Keep this cell running while using Dinux Tool from your PC...")
+
+try:
+    while True:
+        time.sleep(10)
+except KeyboardInterrupt:
+    cf_proc.terminate()
+    print("Stopped.")
