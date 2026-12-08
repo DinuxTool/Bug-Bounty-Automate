@@ -1,3 +1,29 @@
+<div align="center">
+
+```text
+========================================================================
+  _____ ___  ___    _    ____ _____ ____   ____ ___  ____  _____
+ |_   _| _ \|_ _|  / \  / ___| ____/ ___| / ___/ _ \|  _ \| ____|
+   | | |   / | |  / _ \| |  _|  _| \___ \| |  | | | | |_) |  _|
+   | | | |\ \| | / ___ \ |_| | |___ ___) | |__| |_| |  __/| |___
+   |_| |_| \_\___/_/   \_\____|_____|____/ \____\___/|_|   |_____|
+              [ TRIAGESCOPE — BY DINUX TOOL ]
+========================================================================
+
+
+
+riageScope
+by Dinux Tool
+
+Single-File Web Reconnaissance & Security Triage Report Generator
+
+About TriageScope
+TriageScope (developed under Dinux Tool) is a single-file Python web reconnaissance and triage reporting tool for authorized security testing and defensive auditing. It gathers HTTP, TLS/SSL, DNS, security header, CORS, cookie, path probe, passive subdomain/CNAME, and JavaScript telemetry locally, sends compact telemetry to a configured AI endpoint for a 10-section triage assessment, and saves Markdown (.md) and HTML (.html) reports automatically.
+
+Disclaimer: Use TriageScope only on authorized targets and valid scopes.
+
+
+
 # Bug-Bounty-Automate (Beginner)
 Automated web reconnaissance and 10-section security triage report generator in Python, powered by a Colab-hosted 14B model (for authorized targets only).
 
