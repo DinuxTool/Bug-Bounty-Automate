@@ -1,0 +1,3 @@
+pip install requests dnspython          
+
+Run this on cmd 
